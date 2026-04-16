@@ -5,6 +5,8 @@
 #include <string.h>
 #include <pthread.h>
 
+void darknet_main(int argc, char **argv);
+
 #ifdef GPU
     #define BLOCK 512
 
