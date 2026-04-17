@@ -35,6 +35,7 @@ static inline float loggy_activate_TA(float x){return 2./(1. + ta_exp(-x)) - 1;}
 static inline float relu_activate_TA(float x){return x*(x>0);}
 static inline float elu_activate_TA(float x){return (x >= 0)*x + (x < 0)*(ta_exp(x)-1);}
 static inline float selu_activate_TA(float x){return (x >= 0)*1.0507*x + (x < 0)*1.0507*1.6732*(ta_exp(x)-1);}
+static inline float silu_activate_TA(float x){return x/(1. + ta_exp(-x));}
 static inline float relie_activate_TA(float x){return (x>0) ? x : .01*x;}
 static inline float ramp_activate_TA(float x){return x*(x>0)+.1*x;}
 static inline float leaky_activate_TA(float x){return (x>0) ? x : .1*x;}
@@ -80,6 +81,7 @@ static inline float stair_gradient_TA(float x)
 static inline float relu_gradient_TA(float x){return (x>0);}
 static inline float elu_gradient_TA(float x){return (x >= 0) + (x < 0)*(x + 1);}
 static inline float selu_gradient_TA(float x){return (x >= 0)*1.0507 + (x < 0)*(x + 1.0507*1.6732);}
+static inline float silu_gradient_TA(float x){(void)x; return 1;}
 static inline float relie_gradient_TA(float x){return (x>0) ? 1 : .01;}
 static inline float ramp_gradient_TA(float x){return (x>0)+.1;}
 static inline float leaky_gradient_TA(float x){return (x>0) ? 1 : .1;}

@@ -17,6 +17,8 @@ char *get_activation_string_TA(ACTIVATION_TA a)
             return "elu";
         case SELU_TA:
             return "selu";
+        case SILU_TA:
+            return "silu";
         case RELIE_TA:
             return "relie";
         case RAMP_TA:
@@ -48,6 +50,7 @@ ACTIVATION_TA get_activation_TA(char *s)
     if (strcmp(s, "relu")==0) return RELU_TA;
     if (strcmp(s, "elu")==0) return ELU_TA;
     if (strcmp(s, "selu")==0) return SELU_TA;
+    if (strcmp(s, "silu")==0) return SILU_TA;
     if (strcmp(s, "relie")==0) return RELIE_TA;
     if (strcmp(s, "plse")==0) return PLSE_TA;
     if (strcmp(s, "hardtan")==0) return HARDTAN_TA;
@@ -78,6 +81,8 @@ float activate_TA(float x, ACTIVATION_TA a)
             return elu_activate_TA(x);
         case SELU_TA:
             return selu_activate_TA(x);
+        case SILU_TA:
+            return silu_activate_TA(x);
         case RELIE_TA:
             return relie_activate_TA(x);
         case RAMP_TA:
@@ -123,6 +128,8 @@ float gradient_TA(float x, ACTIVATION_TA a)
             return elu_gradient_TA(x);
         case SELU_TA:
             return selu_gradient_TA(x);
+        case SILU_TA:
+            return silu_gradient_TA(x);
         case RELIE_TA:
             return relie_gradient_TA(x);
         case RAMP_TA:
