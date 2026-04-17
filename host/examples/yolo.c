@@ -1,4 +1,5 @@
 #include "darknet.h"
+#include "parser.h"
 
 char *voc_names[] = {"aeroplane", "bicycle", "bird", "boat", "bottle", "bus", "car", "cat", "chair", "cow", "diningtable", "dog", "horse", "motorbike", "person", "pottedplant", "sheep", "sofa", "train", "tvmonitor"};
 
@@ -310,10 +311,25 @@ void run_yolo(int argc, char **argv)
     float thresh = find_float_arg(argc, argv, "-thresh", .2);
     int cam_index = find_int_arg(argc, argv, "-c", 0);
     int frame_skip = find_int_arg(argc, argv, "-s", 0);
+    int pp_start = find_int_arg(argc, argv, "-pp_start", -1);
+    int pp_end = find_int_arg(argc, argv, "-pp_end", -1);
+    int dp = find_int_arg(argc, argv, "-dp", global_dp);
     if(argc < 4){
         fprintf(stderr, "usage: %s %s [train/test/valid] [cfg] [weights (optional)]\n", argv[0], argv[1]);
         return;
     }
+
+    if ((pp_start >= 0 && pp_end < 0) || (pp_start < 0 && pp_end >= 0)) {
+        fprintf(stderr, "yolo: -pp_start and -pp_end must be used together\n");
+        return;
+    }
+    if (pp_start >= 0 && pp_end >= 0) {
+        partition_point1 = pp_start - 1;
+        partition_point2 = pp_end;
+    }
+    global_dp = dp;
+    printf("yolo partition: pp_start=%d pp_end=%d dp=%d\n",
+           partition_point1 + 1, partition_point2, global_dp);
 
     int avg = find_int_arg(argc, argv, "-avg", 1);
     char *cfg = argv[3];
