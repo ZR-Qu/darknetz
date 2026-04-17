@@ -18,6 +18,8 @@ char *get_activation_string(ACTIVATION a)
             return "elu";
         case SELU:
             return "selu";
+        case SILU:
+            return "silu";
         case RELIE:
             return "relie";
         case RAMP:
@@ -49,6 +51,7 @@ ACTIVATION get_activation(char *s)
     if (strcmp(s, "relu")==0) return RELU;
     if (strcmp(s, "elu")==0) return ELU;
     if (strcmp(s, "selu")==0) return SELU;
+    if (strcmp(s, "silu")==0) return SILU;
     if (strcmp(s, "relie")==0) return RELIE;
     if (strcmp(s, "plse")==0) return PLSE;
     if (strcmp(s, "hardtan")==0) return HARDTAN;
@@ -77,6 +80,8 @@ float activate(float x, ACTIVATION a)
             return elu_activate(x);
         case SELU:
             return selu_activate(x);
+        case SILU:
+            return silu_activate(x);
         case RELIE:
             return relie_activate(x);
         case RAMP:
@@ -120,6 +125,8 @@ float gradient(float x, ACTIVATION a)
             return elu_gradient(x);
         case SELU:
             return selu_gradient(x);
+        case SILU:
+            return silu_gradient(x);
         case RELIE:
             return relie_gradient(x);
         case RAMP:
@@ -147,4 +154,3 @@ void gradient_array(const float *x, const int n, const ACTIVATION a, float *delt
         delta[i] *= gradient(x[i], a);
     }
 } 
-
