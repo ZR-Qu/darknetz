@@ -47,6 +47,18 @@ int frozen_bool = 0;
 int sepa_save_bool = 0;
 int global_dp = 0;
 
+static int ta_local_index_from_global(int global_index, const char *layer_name)
+{
+    if(global_index <= partition_point1 || global_index > partition_point2){
+        char msg[160];
+        snprintf(msg, sizeof(msg),
+                 "TA %s cannot reference layer %d outside partition [%d,%d]",
+                 layer_name, global_index, partition_point1 + 1, partition_point2);
+        error(msg);
+    }
+    return global_index - partition_point1 - 1;
+}
+
 typedef struct{
     char *type;
     list *options;
@@ -605,12 +617,10 @@ layer parse_shortcut(list *options, size_params params, network *net)
     s.beta = option_find_float_quiet(options, "beta", 1);
 
     if(count_global > partition_point1 && count_global <= partition_point2){
-        if(index <= partition_point1 || index > partition_point2){
-            error("TA shortcut cannot reference layers outside TA partition");
-        }
-        make_shortcut_layer_CA(batch, index - partition_point1 - 1, params.w, params.h,
-                               params.c, from.out_w, from.out_h, from.out_c, activation,
-                               s.alpha, s.beta);
+        int index_ta = ta_local_index_from_global(index, "shortcut");
+        make_shortcut_layer_CA(batch, index_ta, params.w, params.h, params.c,
+                               from.out_w, from.out_h, from.out_c, activation, s.alpha,
+                               s.beta);
     }
     return s;
 }
@@ -685,10 +695,7 @@ route_layer parse_route(list *options, size_params params, network *net)
     if(count_global > partition_point1 && count_global <= partition_point2){
         int *layers_ta = calloc(n, sizeof(int));
         for(i = 0; i < n; ++i){
-            if(layers[i] <= partition_point1 || layers[i] > partition_point2){
-                error("TA route cannot reference layers outside TA partition");
-            }
-            layers_ta[i] = layers[i] - partition_point1 - 1;
+            layers_ta[i] = ta_local_index_from_global(layers[i], "route");
         }
         make_route_layer_CA(batch, n, layers_ta, sizes);
         free(layers_ta);
