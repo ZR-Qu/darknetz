@@ -64,6 +64,34 @@ void axpy_cpu_TA(int N, float ALPHA, float *X, int INCX, float *Y, int INCY)
     for(i = 0; i < N; ++i) Y[i*INCY] += ALPHA*X[i*INCX];
 }
 
+void shortcut_cpu_TA(int batch, int w1, int h1, int c1, float *add,
+                     int w2, int h2, int c2, float s1, float s2, float *out)
+{
+    int stride = w1 / w2;
+    int sample = w2 / w1;
+
+    assert(stride == h1 / h2);
+    assert(sample == h2 / h1);
+
+    if (stride < 1) stride = 1;
+    if (sample < 1) sample = 1;
+    int minw = (w1 < w2) ? w1 : w2;
+    int minh = (h1 < h2) ? h1 : h2;
+    int minc = (c1 < c2) ? c1 : c2;
+
+    for (int b = 0; b < batch; ++b) {
+        for (int k = 0; k < minc; ++k) {
+            for (int j = 0; j < minh; ++j) {
+                for (int i = 0; i < minw; ++i) {
+                    int out_index = i * sample + w2 * (j * sample + h2 * (k + c2 * b));
+                    int add_index = i * stride + w1 * (j * stride + h1 * (k + c1 * b));
+                    out[out_index] = s1 * out[out_index] + s2 * add[add_index];
+                }
+            }
+        }
+    }
+}
+
 
 void normalize_cpu_TA(float *x, float *mean, float *variance, int batch, int filters, int spatial)
 {

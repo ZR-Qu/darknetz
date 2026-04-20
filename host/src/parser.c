@@ -603,6 +603,15 @@ layer parse_shortcut(list *options, size_params params, network *net)
     s.activation = activation;
     s.alpha = option_find_float_quiet(options, "alpha", 1);
     s.beta = option_find_float_quiet(options, "beta", 1);
+
+    if(count_global > partition_point1 && count_global <= partition_point2){
+        if(index <= partition_point1 || index > partition_point2){
+            error("TA shortcut cannot reference layers outside TA partition");
+        }
+        make_shortcut_layer_CA(batch, index - partition_point1 - 1, params.w, params.h,
+                               params.c, from.out_w, from.out_h, from.out_c, activation,
+                               s.alpha, s.beta);
+    }
     return s;
 }
 

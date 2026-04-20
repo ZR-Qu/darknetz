@@ -12,6 +12,7 @@
 #include "softmax_layer_TA.h"
 #include "cost_layer_TA.h"
 #include "route_layer_TA.h"
+#include "shortcut_layer_TA.h"
 #include "network_TA.h"
 
 #include "activations_TA.h"
@@ -346,6 +347,41 @@ static TEE_Result make_route_layer_TA_params(uint32_t param_types,
     int *input_sizes = params[2].memref.buffer;
 
     layer_TA lta = make_route_layer_TA_new(batch, n, input_layers, input_sizes);
+    netta.layers[netnum] = lta;
+    netnum++;
+
+    return TEE_SUCCESS;
+}
+
+static TEE_Result make_shortcut_layer_TA_params(uint32_t param_types,
+                                       TEE_Param params[4])
+{
+    uint32_t exp_param_types = TEE_PARAM_TYPES(TEE_PARAM_TYPE_MEMREF_INPUT,
+                                               TEE_PARAM_TYPE_MEMREF_INPUT,
+                                               TEE_PARAM_TYPE_MEMREF_INPUT,
+                                               TEE_PARAM_TYPE_NONE);
+
+    if (param_types != exp_param_types)
+    return TEE_ERROR_BAD_PARAMETERS;
+
+    int *params0 = params[0].memref.buffer;
+    float *params1 = params[1].memref.buffer;
+    char *params2 = params[2].memref.buffer;
+
+    int batch = params0[0];
+    int index = params0[1];
+    int w = params0[2];
+    int h = params0[3];
+    int c = params0[4];
+    int w2 = params0[5];
+    int h2 = params0[6];
+    int c2 = params0[7];
+    float alpha = params1[0];
+    float beta = params1[1];
+    ACTIVATION_TA activation = get_activation_TA(params2);
+
+    layer_TA lta = make_shortcut_layer_TA_new(batch, index, w, h, c, w2, h2, c2,
+                                              activation, alpha, beta);
     netta.layers[netnum] = lta;
     netnum++;
 
@@ -925,6 +961,9 @@ TEE_Result TA_InvokeCommandEntryPoint(void __maybe_unused *sess_ctx,
 
         case MAKE_ROUTE_CMD:
         return make_route_layer_TA_params(param_types, params);
+
+        case MAKE_SHORTCUT_CMD:
+        return make_shortcut_layer_TA_params(param_types, params);
 
         case MAKE_CONNECTED_CMD:
         return make_connected_layer_TA_params(param_types, params);

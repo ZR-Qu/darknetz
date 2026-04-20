@@ -33,6 +33,7 @@
 
 #define MAKE_AVG_CMD 21
 #define MAKE_ROUTE_CMD 22
+#define MAKE_SHORTCUT_CMD 23
 
 #define TA_DARKNETP_UUID \
 	{ 0x7fc5c039, 0x0542, 0x4ee1, \
@@ -61,6 +62,10 @@ void make_maxpool_layer_CA(int batch, int h, int w, int c, int size, int stride,
 void make_avgpool_layer_CA(int batch, int h, int w, int c);
 
 void make_route_layer_CA(int batch, int n, int *input_layers, int *input_sizes);
+
+void make_shortcut_layer_CA(int batch, int index, int w, int h, int c,
+                            int w2, int h2, int c2, ACTIVATION activation,
+                            float alpha, float beta);
 
 void make_dropout_layer_CA(int batch, int inputs, float probability, int w, int h, int c, float *net_prev_output, float *net_prev_delta);
 

@@ -339,6 +339,47 @@ void make_route_layer_CA(int batch, int n, int *input_layers, int *input_sizes)
              res, origin);
 }
 
+void make_shortcut_layer_CA(int batch, int index, int w, int h, int c,
+                            int w2, int h2, int c2, ACTIVATION activation,
+                            float alpha, float beta)
+{
+    TEEC_Operation op;
+    uint32_t origin;
+    TEEC_Result res;
+    int passint[8];
+    float passflo[2];
+    char *acti = get_activation_string(activation);
+
+    passint[0] = batch;
+    passint[1] = index;
+    passint[2] = w;
+    passint[3] = h;
+    passint[4] = c;
+    passint[5] = w2;
+    passint[6] = h2;
+    passint[7] = c2;
+
+    passflo[0] = alpha;
+    passflo[1] = beta;
+
+    memset(&op, 0, sizeof(op));
+    op.paramTypes = TEEC_PARAM_TYPES(TEEC_MEMREF_TEMP_INPUT,
+                                     TEEC_MEMREF_TEMP_INPUT,
+                                     TEEC_MEMREF_TEMP_INPUT,
+                                     TEEC_NONE);
+    op.params[0].tmpref.buffer = passint;
+    op.params[0].tmpref.size = sizeof(passint);
+    op.params[1].tmpref.buffer = passflo;
+    op.params[1].tmpref.size = sizeof(passflo);
+    op.params[2].tmpref.buffer = acti;
+    op.params[2].tmpref.size = strlen(acti) + 1;
+
+    res = TEEC_InvokeCommand(&sess, MAKE_SHORTCUT_CMD, &op, &origin);
+    if (res != TEEC_SUCCESS)
+        errx(1, "TEEC_InvokeCommand(SHORTCUT) failed 0x%x origin 0x%x",
+             res, origin);
+}
+
 void make_dropout_layer_CA(int batch, int inputs, float probability, int w, int h, int c, float *net_prev_output, float *net_prev_delta)
 {
   //invoke op and transfer paramters
