@@ -311,6 +311,34 @@ void make_avgpool_layer_CA(int batch, int h, int w, int c)
          res, origin);
 }
 
+void make_route_layer_CA(int batch, int n, int *input_layers, int *input_sizes)
+{
+    TEEC_Operation op;
+    uint32_t origin;
+    TEEC_Result res;
+    int passint[2];
+
+    passint[0] = batch;
+    passint[1] = n;
+
+    memset(&op, 0, sizeof(op));
+    op.paramTypes = TEEC_PARAM_TYPES(TEEC_MEMREF_TEMP_INPUT,
+                                     TEEC_MEMREF_TEMP_INPUT,
+                                     TEEC_MEMREF_TEMP_INPUT,
+                                     TEEC_NONE);
+    op.params[0].tmpref.buffer = passint;
+    op.params[0].tmpref.size = sizeof(passint);
+    op.params[1].tmpref.buffer = input_layers;
+    op.params[1].tmpref.size = sizeof(int) * n;
+    op.params[2].tmpref.buffer = input_sizes;
+    op.params[2].tmpref.size = sizeof(int) * n;
+
+    res = TEEC_InvokeCommand(&sess, MAKE_ROUTE_CMD, &op, &origin);
+    if (res != TEEC_SUCCESS)
+        errx(1, "TEEC_InvokeCommand(ROUTE) failed 0x%x origin 0x%x",
+             res, origin);
+}
+
 void make_dropout_layer_CA(int batch, int inputs, float probability, int w, int h, int c, float *net_prev_output, float *net_prev_delta)
 {
   //invoke op and transfer paramters

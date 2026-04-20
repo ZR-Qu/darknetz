@@ -673,6 +673,18 @@ route_layer parse_route(list *options, size_params params, network *net)
 
     route_layer layer = make_route_layer(batch, n, layers, sizes);
 
+    if(count_global > partition_point1 && count_global <= partition_point2){
+        int *layers_ta = calloc(n, sizeof(int));
+        for(i = 0; i < n; ++i){
+            if(layers[i] <= partition_point1 || layers[i] > partition_point2){
+                error("TA route cannot reference layers outside TA partition");
+            }
+            layers_ta[i] = layers[i] - partition_point1 - 1;
+        }
+        make_route_layer_CA(batch, n, layers_ta, sizes);
+        free(layers_ta);
+    }
+
     convolutional_layer first = net->layers[layers[0]];
     layer.out_w = first.out_w;
     layer.out_h = first.out_h;

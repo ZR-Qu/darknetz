@@ -11,6 +11,7 @@
 #include "connected_layer_TA.h"
 #include "softmax_layer_TA.h"
 #include "cost_layer_TA.h"
+#include "route_layer_TA.h"
 #include "network_TA.h"
 
 #include "activations_TA.h"
@@ -326,6 +327,30 @@ static TEE_Result make_dropout_layer_TA_params(uint32_t param_types,
     return TEE_SUCCESS;
 }
 
+
+static TEE_Result make_route_layer_TA_params(uint32_t param_types,
+                                       TEE_Param params[4])
+{
+    uint32_t exp_param_types = TEE_PARAM_TYPES(TEE_PARAM_TYPE_MEMREF_INPUT,
+                                               TEE_PARAM_TYPE_MEMREF_INPUT,
+                                               TEE_PARAM_TYPE_MEMREF_INPUT,
+                                               TEE_PARAM_TYPE_NONE);
+
+    if (param_types != exp_param_types)
+    return TEE_ERROR_BAD_PARAMETERS;
+
+    int *params0 = params[0].memref.buffer;
+    int batch = params0[0];
+    int n = params0[1];
+    int *input_layers = params[1].memref.buffer;
+    int *input_sizes = params[2].memref.buffer;
+
+    layer_TA lta = make_route_layer_TA_new(batch, n, input_layers, input_sizes);
+    netta.layers[netnum] = lta;
+    netnum++;
+
+    return TEE_SUCCESS;
+}
 
 static TEE_Result make_connected_layer_TA_params(uint32_t param_types,
                                        TEE_Param params[4])
@@ -897,6 +922,9 @@ TEE_Result TA_InvokeCommandEntryPoint(void __maybe_unused *sess_ctx,
 
         case MAKE_DROP_CMD:
         return make_dropout_layer_TA_params(param_types, params);
+
+        case MAKE_ROUTE_CMD:
+        return make_route_layer_TA_params(param_types, params);
 
         case MAKE_CONNECTED_CMD:
         return make_connected_layer_TA_params(param_types, params);
