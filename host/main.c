@@ -1,13 +1,16 @@
 #include <err.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <stdint.h>
 
 #include "darknet.h"
 #include "activations.h"
 #include "cost_layer.h"
 
 #include "main.h"
+#include "aes_TA.h"
 
 /* OP-TEE TEE client API (built by optee_client) */
 #include <tee_client_api.h>
@@ -23,6 +26,51 @@ float *net_output_back;
 int sysCount = 0;
 char state;
 int debug_plot_bool = 0;
+
+static void aes_cbc_CA(const char *xcrypt, float *buf, int length)
+{
+    if (!buf || length <= 0) return;
+
+    int blocks = length / 4; /* 4 floats == 16 bytes == one AES block */
+    if (blocks <= 0) return;
+
+    size_t byte_len = (size_t)length * sizeof(float);
+    uint8_t *array = malloc(byte_len);
+    if (!array) {
+        errx(1, "aes_cbc_CA: malloc failed (%zu bytes)", byte_len);
+    }
+    memcpy(array, buf, byte_len);
+
+    struct AES_ctx ctx;
+    uint8_t iv[] = {
+        0x00, 0x01, 0x02, 0x03,
+        0x04, 0x05, 0x06, 0x07,
+        0x08, 0x09, 0x0a, 0x0b,
+        0x0c, 0x0d, 0x0e, 0x0f
+    };
+    uint8_t key[16] = {
+        0x2b, 0x7e, 0x15, 0x16,
+        0x28, 0xae, 0xd2, 0xa6,
+        0xab, 0xf7, 0x15, 0x88,
+        0x09, 0xcf, 0x4f, 0x3c
+    };
+    AES_init_ctx_iv(&ctx, key, iv);
+
+    for (int i = 0; i < blocks; ++i) {
+        uint8_t *blk = array + (i * AES_BLOCKLEN);
+        if (strncmp(xcrypt, "encrypt", 2) == 0) {
+            AES_CBC_encrypt_buffer(&ctx, blk, AES_BLOCKLEN);
+        } else if (strncmp(xcrypt, "decrypt", 2) == 0) {
+            AES_CBC_decrypt_buffer(&ctx, blk, AES_BLOCKLEN);
+        } else {
+            free(array);
+            errx(1, "aes_cbc_CA: unknown mode '%s'", xcrypt);
+        }
+    }
+
+    memcpy(buf, array, byte_len);
+    free(array);
+}
 
 void debug_plot(char *filename, int num, float *tobeplot, int length)
 {
@@ -552,7 +600,14 @@ void transfer_weights_CA(float *vec, int length, int layer_i, char type, int add
     memset(&op, 0, sizeof(op));
     op.paramTypes = TEEC_PARAM_TYPES(TEEC_MEMREF_TEMP_INPUT, TEEC_MEMREF_TEMP_INPUT, TEEC_VALUE_INPUT, TEEC_NONE);
 
-    op.params[0].tmpref.buffer = vec;
+    float *vec_encrypted = malloc(sizeof(float) * length);
+    if (!vec_encrypted) {
+        errx(1, "transfer_weights_CA: malloc failed (%d floats)", length);
+    }
+    memcpy(vec_encrypted, vec, sizeof(float) * length);
+    aes_cbc_CA("encrypt", vec_encrypted, length);
+
+    op.params[0].tmpref.buffer = vec_encrypted;
     op.params[0].tmpref.size = sizeof(float)*length;
 
     op.params[1].tmpref.buffer = passint;
@@ -562,6 +617,7 @@ void transfer_weights_CA(float *vec, int length, int layer_i, char type, int add
 
     res = TEEC_InvokeCommand(&sess, TRANS_WEI_CMD,
                              &op, &origin);
+    free(vec_encrypted);
     if (res != TEEC_SUCCESS)
         errx(1, "TEEC_InvokeCommand(TRANS_WEI) failed 0x%x origin 0x%x",
              res, origin);
@@ -593,15 +649,17 @@ void save_weights_CA(float *vec, int length, int layer_i, char type)
     res = TEEC_InvokeCommand(&sess, SAVE_WEI_CMD,
                              &op, &origin);
 
+    if (res != TEEC_SUCCESS)
+        errx(1, "TEEC_InvokeCommand(SAVE_WEI) failed 0x%x origin 0x%x",
+             res, origin);
+
+    aes_cbc_CA("decrypt", weights_back, length);
+
     for(int z=0; z<length; z++){
          vec[z] = weights_back[z];
     }
 
     free(weights_back);
-
-    if (res != TEEC_SUCCESS)
-        errx(1, "TEEC_InvokeCommand(SAVE_WEI) failed 0x%x origin 0x%x",
-             res, origin);
 }
 
 

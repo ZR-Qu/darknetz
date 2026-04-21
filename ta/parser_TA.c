@@ -13,18 +13,18 @@
 void aes_cbc_TA(char* xcrypt, float* gradient, int org_len)
 {
     IMSG("aes_cbc_TA %s ing\n", xcrypt);
-    //convert float array to uint_8 one by one
-    uint8_t *byte;
-    uint8_t array[org_len*4];
-    for(int z = 0; z < org_len; z++){
-        byte = (uint8_t*)(&gradient[z]);
-        for(int y = 0; y < 4; y++){
-            array[z*4 + y] = byte[y];
-        }
+    if (!gradient || org_len <= 0) return;
+
+    size_t byte_len = (size_t)org_len * sizeof(float);
+    uint8_t *array = malloc(byte_len);
+    if (!array) {
+        EMSG("aes_cbc_TA malloc failed (%zu bytes)", byte_len);
+        return;
     }
+    memcpy(array, gradient, byte_len);
 
     //set ctx, iv, and key for aes
-    int enc_len = (int)(org_len/4);
+    int enc_len = org_len / 4; /* 4 floats == 16 bytes == one AES block */
     struct AES_ctx ctx;
     uint8_t iv[] = { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f };
     uint8_t key[16] = { (uint8_t)0x2b, (uint8_t)0x7e, (uint8_t)0x15, (uint8_t)0x16, (uint8_t)0x28, (uint8_t)0xae, (uint8_t)0xd2, (uint8_t)0xa6, (uint8_t)0xab, (uint8_t)0xf7, (uint8_t)0x15, (uint8_t)0x88, (uint8_t)0x09, (uint8_t)0xcf, (uint8_t)0x4f, (uint8_t)0x3c };
@@ -40,10 +40,8 @@ void aes_cbc_TA(char* xcrypt, float* gradient, int org_len)
         }
     }
 
-    //convert uint8_t to float one by one
-    for(int z = 0; z < org_len; z++){
-        gradient[z] = *(float*)(&array[z*4]);
-    }
+    memcpy(gradient, array, byte_len);
+    free(array);
 }
 
 void transpose_matrix_TA(float *a, int rows, int cols)
@@ -65,7 +63,7 @@ void load_weights_TA(float *vec, int length, int layer_i, char type, int transpo
     // decrypt
     float *tempvec = malloc(length*sizeof(float));
     copy_cpu_TA(length, vec, 1, tempvec, 1);
-    // aes_cbc_TA("decrypt", tempvec, length);
+    aes_cbc_TA("decrypt", tempvec, length);
 
     // copy
     layer_TA l = netta.layers[layer_i];
@@ -122,5 +120,5 @@ void save_weights_TA(float *weights_encrypted, int length, int layer_i, char typ
     }
 
     // remove the on-device encryption for FL
-    // aes_cbc_TA("encrypt", weights_encrypted, length);
+    aes_cbc_TA("encrypt", weights_encrypted, length);
 }

@@ -11,13 +11,15 @@ find_package(Threads REQUIRED)
 FILE(GLOB SRC host/src/*.c)
 FILE(GLOB EXAM host/examples/*.c)
 set(MAIN host/main.c)
+set(AES_HOST ta/aes_TA.c)
 
-add_executable (${PROJECT_NAME} ${SRC} ${EXAM} ${MAIN})
+add_executable (${PROJECT_NAME} ${SRC} ${EXAM} ${MAIN} ${AES_HOST})
 
 target_include_directories(${PROJECT_NAME}
 				 PRIVATE host/include
 				 PRIVATE host/src
-				 PRIVATE include)
+				 PRIVATE include
+				 PRIVATE ta/include)
 
 target_link_libraries (${PROJECT_NAME} PRIVATE teec -lm Threads::Threads)
 
