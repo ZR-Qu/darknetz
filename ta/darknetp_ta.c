@@ -908,27 +908,40 @@ static TEE_Result net_output_return_TA_params(uint32_t param_types,
 
     float *params0 = params[0].memref.buffer;
     int buffersize = params[0].memref.size / sizeof(float);
+    float *src_output = ta_net_output;
+    int use_softmax_output = (ta_net_output != NULL);
 
-    if(norm_output){
-        // remove confidence scores
-        float maxconf; maxconf = 0.00001f;
-        int maxidx; maxidx = 0;
+    if (!src_output) {
+        if (netta.n <= 0 || netta.layers == NULL || netta.layers[netta.n - 1].output == NULL) {
+            EMSG("OUTPUT_RETURN: invalid TA output source (no softmax output and no last-layer output)");
+            return TEE_ERROR_BAD_STATE;
+        }
+        src_output = netta.layers[netta.n - 1].output;
+    }
 
-        for(int z=0; z<buffersize; z++){
-            if(ta_net_output[z] > maxconf){
-                maxconf = ta_net_output[z];
+    if (use_softmax_output && norm_output) {
+        // remove confidence scores for classification-only output.
+        float maxconf = 0.00001f;
+        int maxidx = 0;
+
+        for (int z = 0; z < buffersize; z++) {
+            if (src_output[z] > maxconf) {
+                maxconf = src_output[z];
                 maxidx = z;
             }
-            ta_net_output[z] = 0.0f;
+            src_output[z] = 0.0f;
         }
-        ta_net_output[maxidx] = 1.00f;
+        src_output[maxidx] = 1.00f;
     }
 
-    for(int z=0; z<buffersize; z++){
-        params0[z] = ta_net_output[z];
+    for (int z = 0; z < buffersize; z++) {
+        params0[z] = src_output[z];
     }
 
-    free(ta_net_output);
+    if (use_softmax_output) {
+        free(ta_net_output);
+        ta_net_output = NULL;
+    }
 
     return TEE_SUCCESS;
 
